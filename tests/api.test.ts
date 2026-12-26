@@ -138,6 +138,45 @@ async function runTests() {
     assert(resSignupInvalid.body.success === false, 'Validation failure has success: false');
 
     // ----------------------------------------------------
+    // TEST 2: POST /api/auth/login
+    // ----------------------------------------------------
+    console.log('\n[2] Testing User Login (POST /api/auth/login)...');
+
+    // 2.1 Successful Contributor Login
+    const resLogin1 = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: 'john.doe@devpulse.com',
+        password: 'securePassword123',
+      });
+    assert(resLogin1.status === 200, 'Login returns 200 OK');
+    assert(resLogin1.body.success === true, 'Login has success: true');
+    assert(resLogin1.body.message === 'Login successful', 'Login returns exact success message');
+    assert(typeof resLogin1.body.data.token === 'string', 'Login returns JWT token');
+    assert(resLogin1.body.data.user.role === 'contributor', 'Login returns user data with role');
+    const contributorToken = resLogin1.body.data.token;
+
+    // 2.2 Successful Maintainer Login
+    const resLogin2 = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: 'alice@devpulse.com',
+        password: 'securePassword123',
+      });
+    assert(resLogin2.status === 200, 'Maintainer login returns 200 OK');
+    const maintainerToken = resLogin2.body.data.token;
+
+    // 2.3 Invalid Password Login
+    const resLoginBadPass = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: 'john.doe@devpulse.com',
+        password: 'wrongPassword',
+      });
+    assert(resLoginBadPass.status === 401, 'Invalid password returns 401 Unauthorized');
+    assert(resLoginBadPass.body.success === false, 'Invalid credentials error has success: false');
+
+    // ----------------------------------------------------
 
     console.log(`\nTests Passed: ${passed} / ${total}`);
     if (passed === total) { process.exit(0); } else { process.exit(1); }
