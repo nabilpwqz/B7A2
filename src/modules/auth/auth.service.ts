@@ -1,4 +1,4 @@
-﻿import { StatusCodes } from 'http-status-codes';
+import { StatusCodes } from 'http-status-codes';
 import { pool } from '../../config/database';
 import { AppError } from '../../utils/appError';
 import { hashPassword, comparePassword } from '../../utils/password';
@@ -48,6 +48,63 @@ export class AuthService {
     };
   }
 
+  /**
+   * Authenticate user and issue JWT
+   */
+  async login(input: ILoginInput): Promise<ILoginResponseData> {
+    const { email, password } = input;
+
+    // Retrieve user by email (Raw SQL)
+    const userResult = await pool.query(
+      `SELECT id, name, email, password, role, created_at, updated_at
+       FROM users
+       WHERE email = $1`,
+      [email.toLowerCase()]
+    );
+
+    if (userResult.rows.length === 0) {
+      throw new AppError(
+        StatusCodes.UNAUTHORIZED,
+        'Invalid email or password',
+        'Authentication failed: invalid credentials'
+      );
+    }
+
+    const user = userResult.rows[0];
+
+    // Verify password
+    const isPasswordValid = await comparePassword(password, user.password);
+    if (!isPasswordValid) {
+      throw new AppError(
+        StatusCodes.UNAUTHORIZED,
+        'Invalid email or password',
+        'Authentication failed: invalid credentials'
+      );
+    }
+
+    // Generate JWT token with user id, name, and role
+    const token = signToken({
+      id: user.id,
+      name: user.name,
+      role: user.role,
+      email: user.email,
+    });
+
+    const userResponse: IUserResponse = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      created_at: user.created_at,
+      updated_at: user.updated_at,
+    };
+
+    return {
+      token,
+      user: userResponse,
+    };
+  }
 }
 
 export const authService = new AuthService();
+
