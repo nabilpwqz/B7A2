@@ -232,6 +232,33 @@ async function runTests() {
     assert(resCreateShortDesc.status === 400, 'Description < 20 chars returns 400 Bad Request');
 
     // ----------------------------------------------------
+    // TEST 4: GET /api/issues (The Challenge ðŸš€)
+    // ----------------------------------------------------
+    console.log('\n[4] Testing Get All Issues (GET /api/issues) (The Challenge ðŸš€)...');
+
+    // 4.1 Public access & message check
+    const resGetAll = await request(app).get('/api/issues?sort=newest');
+    assert(resGetAll.status === 200, 'Get all issues returns 200 OK without auth');
+    assert(resGetAll.body.success === true, 'Get all issues has success: true');
+    assert(resGetAll.body.message === 'Issues retrived successfully', 'Exact message matches specification: Issues retrived successfully');
+    assert(Array.isArray(resGetAll.body.data), 'Data is an array');
+    assert(resGetAll.body.data.length === 2, 'Returns 2 issues');
+    assert(resGetAll.body.data[0].reporter !== undefined, 'Issues have nested reporter object');
+    assert(resGetAll.body.data[0].reporter.name !== undefined, 'Reporter object includes name');
+    assert(resGetAll.body.data[0].reporter.role !== undefined, 'Reporter object includes role');
+    assert(resGetAll.body.data[0].reporter_id === undefined, 'Issues in list do not expose raw reporter_id');
+
+    // 4.2 Filtering by type
+    const resFilterType = await request(app).get('/api/issues?type=bug');
+    assert(resFilterType.status === 200, 'Filter by type returns 200');
+    assert(resFilterType.body.data.length === 1 && resFilterType.body.data[0].type === 'bug', 'Correctly filtered type=bug');
+
+    // 4.3 Sorting by oldest
+    const resSortOldest = await request(app).get('/api/issues?sort=oldest');
+    assert(resSortOldest.status === 200, 'Sort oldest returns 200');
+    assert(resSortOldest.body.data[0].id === issue1Id, 'First issue is oldest');
+
+    // ----------------------------------------------------
 
     console.log(`\nTests Passed: ${passed} / ${total}`);
     if (passed === total) { process.exit(0); } else { process.exit(1); }
