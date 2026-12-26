@@ -80,6 +80,64 @@ async function runTests() {
 
   try {
     // ----------------------------------------------------
+    // TEST 1: POST /api/auth/signup
+    // ----------------------------------------------------
+    console.log('\n[1] Testing User Registration (POST /api/auth/signup)...');
+
+    // 1.1 Contributor Signup
+    const resSignup1 = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        name: 'John Doe',
+        email: 'john.doe@devpulse.com',
+        password: 'securePassword123',
+        role: 'contributor',
+      });
+
+    assert(resSignup1.status === 201, 'Signup returns 201 Created');
+    assert(resSignup1.body.success === true, 'Signup returns success: true');
+    assert(resSignup1.body.message === 'User registered successfully', 'Signup returns exact success message');
+    assert(resSignup1.body.data.id === 1, 'Signup returns user ID');
+    assert(resSignup1.body.data.email === 'john.doe@devpulse.com', 'Signup returns correct email');
+    assert(resSignup1.body.data.role === 'contributor', 'Signup returns correct role');
+    assert(!resSignup1.body.data.password, 'Signup never exposes password in response');
+
+    // 1.2 Maintainer Signup
+    const resSignup2 = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        name: 'Alice Maintainer',
+        email: 'alice@devpulse.com',
+        password: 'securePassword123',
+        role: 'maintainer',
+      });
+    assert(resSignup2.status === 201, 'Maintainer signup returns 201');
+    assert(resSignup2.body.data.role === 'maintainer', 'Maintainer role is correctly set');
+
+    // 1.3 Duplicate Email Signup
+    const resSignupDup = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        name: 'John Duplicate',
+        email: 'john.doe@devpulse.com',
+        password: 'anotherPassword123',
+      });
+    assert(resSignupDup.status === 400, 'Duplicate signup returns 400 Bad Request');
+    assert(resSignupDup.body.success === false, 'Duplicate error has success: false');
+    assert(typeof resSignupDup.body.errors === 'string', 'Error response has errors string');
+
+    // 1.4 Invalid Validation
+    const resSignupInvalid = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        name: '',
+        email: 'not-an-email',
+        password: '123',
+      });
+    assert(resSignupInvalid.status === 400, 'Invalid signup fields return 400 Bad Request');
+    assert(resSignupInvalid.body.success === false, 'Validation failure has success: false');
+
+    // ----------------------------------------------------
 
     console.log(`\nTests Passed: ${passed} / ${total}`);
     if (passed === total) { process.exit(0); } else { process.exit(1); }
