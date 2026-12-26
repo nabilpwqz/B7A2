@@ -1,4 +1,4 @@
-﻿import { StatusCodes } from 'http-status-codes';
+import { StatusCodes } from 'http-status-codes';
 import { pool } from '../../config/database';
 import { AppError } from '../../utils/appError';
 import { JwtPayload } from '../../utils/jwt';
@@ -36,7 +36,7 @@ export class IssuesService {
   }
 
   /**
-   * Question 4 (The Challenge ðŸš€)
+   * Question 4 (The Challenge 🚀)
    * Retrieve all issues with sorting and filtering using Raw SQL with NO JOINs.
    * Reporter details are retrieved in a separate batch query.
    */
@@ -260,6 +260,30 @@ export class IssuesService {
 
   /**
    * Delete issue (Maintainer only)
+   */
+  async deleteIssue(id: number, user: JwtPayload): Promise<void> {
+    if (user.role !== 'maintainer') {
+      throw new AppError(
+        StatusCodes.FORBIDDEN,
+        'Forbidden',
+        'Only maintainers can delete issues'
+      );
+    }
+
+    // Check if issue exists (Raw SQL)
+    const issueResult = await pool.query('SELECT id FROM issues WHERE id = $1', [id]);
+    if (issueResult.rows.length === 0) {
+      throw new AppError(
+        StatusCodes.NOT_FOUND,
+        'Issue not found',
+        'Issue with the specified ID does not exist'
+      );
+    }
+
+    // Delete issue (Raw SQL)
+    await pool.query('DELETE FROM issues WHERE id = $1', [id]);
+  }
 }
 
 export const issuesService = new IssuesService();
+
