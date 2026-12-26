@@ -33,6 +33,89 @@ export class IssuesService {
     );
 
     return result.rows[0];
+  }
+
+  /**
+   * Question 4 (The Challenge ðŸš€)
+   * Retrieve all issues with sorting and filtering using Raw SQL with NO JOINs.
+   * Reporter details are retrieved in a separate batch query.
+   */
+  async getAllIssues(query: IGetIssuesQuery): Promise<IIssueWithReporter[]> {
+    const { sort = 'newest', type, status } = query;
+
+    const conditions: string[] = [];
+    const values: any[] = [];
+    let paramIndex = 1;
+
+    if (type) {
+      conditions.push(`type = $${paramIndex++}`);
+      values.push(type);
+    }
+
+    if (status) {
+      conditions.push(`status = $${paramIndex++}`);
+      values.push(status);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const orderDirection = sort === 'oldest' ? 'ASC' : 'DESC';
+    const orderByClause = `ORDER BY created_at ${orderDirection}, id ${orderDirection}`;
+
+    const queryText = `
+      SELECT id, title, description, type, status, reporter_id, created_at, updated_at
+      FROM issues
+      ${whereClause}
+      ${orderByClause}
+    `;
+
+    // Query 1: Fetch filtered & sorted issues (Raw SQL, NO JOIN)
+    const issuesResult = await pool.query(queryText, values);
+    const issues: IIssue[] = issuesResult.rows;
+
+    if (issues.length === 0) {
+      return [];
+    }
+
+    // Query 2: Fetch reporters in a separate query (Raw SQL, NO JOIN)
+    const uniqueReporterIds = Array.from(new Set(issues.map((i) => i.reporter_id)));
+
+    const reportersResult = await pool.query(
+      `SELECT id, name, role
+       FROM users
+       WHERE id = ANY($1::int[])`,
+      [uniqueReporterIds]
+    );
+
+    const reporterMap = new Map<number, IReporterSummary>();
+    for (const user of reportersResult.rows) {
+      reporterMap.set(user.id, {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+      });
+    }
+
+    // Combine issues and reporters in application logic
+    return issues.map((issue) => {
+      const reporter = reporterMap.get(issue.reporter_id) || {
+        id: issue.reporter_id,
+        name: 'Unknown',
+        role: 'contributor',
+      };
+
+      return {
+        id: issue.id,
+        title: issue.title,
+        description: issue.description,
+        type: issue.type,
+        status: issue.status,
+        reporter,
+        created_at: issue.created_at,
+        updated_at: issue.updated_at,
+      };
+    });
+  }
+
 }
 
 export const issuesService = new IssuesService();
