@@ -1,4 +1,4 @@
-﻿import { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { verifyToken, JwtPayload } from '../utils/jwt';
 import { sendError } from '../utils/response';
@@ -27,3 +27,25 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     sendError(res, StatusCodes.UNAUTHORIZED, 'Unauthorized', 'Invalid or expired authentication token');
   }
 };
+
+export const authorizeRole = (...allowedRoles: Array<'contributor' | 'maintainer'>) => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      sendError(res, StatusCodes.UNAUTHORIZED, 'Unauthorized', 'Authentication required');
+      return;
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      sendError(
+        res,
+        StatusCodes.FORBIDDEN,
+        'Forbidden',
+        'You do not have permission to perform this action'
+      );
+      return;
+    }
+
+    next();
+  };
+};
+
