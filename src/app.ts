@@ -1,4 +1,4 @@
-﻿import express, { Application, Request, Response } from 'express';
+import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import { authRoutes } from './modules/auth/auth.routes';
 import { issuesRoutes } from './modules/issues/issues.routes';
@@ -27,4 +27,15 @@ app.get('/health', (req: Request, res: Response) => {
   });
 });
 
+// Mount Module Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/issues', issuesRoutes);
+
+// 404 Route Handler
+app.use(notFoundHandler);
+
+// Centralized Error Handling Middleware
+app.use(errorHandler);
+
 export default app;
+
