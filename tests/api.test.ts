@@ -1,4 +1,4 @@
-﻿import request from 'supertest';
+import request from 'supertest';
 import { newDb } from 'pg-mem';
 import { pool } from '../src/config/database';
 import app from '../src/app';
@@ -71,10 +71,10 @@ async function runTests() {
   function assert(condition: boolean, testName: string, detail?: string) {
     total++;
     if (condition) {
-      console.log(`âœ… PASS: ${testName}`);
+      console.log(`✅ PASS: ${testName}`);
       passed++;
     } else {
-      console.error(`âŒ FAIL: ${testName}${detail ? ` (${detail})` : ''}`);
+      console.error(`❌ FAIL: ${testName}${detail ? ` (${detail})` : ''}`);
     }
   }
 
@@ -232,9 +232,9 @@ async function runTests() {
     assert(resCreateShortDesc.status === 400, 'Description < 20 chars returns 400 Bad Request');
 
     // ----------------------------------------------------
-    // TEST 4: GET /api/issues (The Challenge ðŸš€)
+    // TEST 4: GET /api/issues (The Challenge 🚀)
     // ----------------------------------------------------
-    console.log('\n[4] Testing Get All Issues (GET /api/issues) (The Challenge ðŸš€)...');
+    console.log('\n[4] Testing Get All Issues (GET /api/issues) (The Challenge 🚀)...');
 
     // 4.1 Public access & message check
     const resGetAll = await request(app).get('/api/issues?sort=newest');
@@ -322,9 +322,49 @@ async function runTests() {
     assert(resUpdateConflict.status === 409, 'Contributor editing non-open issue returns 409 Conflict');
 
     // ----------------------------------------------------
+    // TEST 7: DELETE /api/issues/:id
+    // ----------------------------------------------------
+    console.log('\n[7] Testing Delete Issue (DELETE /api/issues/:id)...');
 
-    console.log(`\nTests Passed: ${passed} / ${total}`);
-    if (passed === total) { process.exit(0); } else { process.exit(1); }
+    // 7.1 Contributor trying to delete -> 403 Forbidden
+    const resDeleteForbidden = await request(app)
+      .delete(`/api/issues/${issue2Id}`)
+      .set('Authorization', contributorToken);
+    assert(resDeleteForbidden.status === 403, 'Contributor deleting returns 403 Forbidden');
+
+    // 7.2 Maintainer deleting non-existent issue -> 404 Not Found
+    const resDeleteNotFound = await request(app)
+      .delete('/api/issues/9999')
+      .set('Authorization', maintainerToken);
+    assert(resDeleteNotFound.status === 404, 'Deleting non-existent issue returns 404');
+
+    // 7.3 Maintainer successfully deleting issue
+    const resDeleteSuccess = await request(app)
+      .delete(`/api/issues/${issue2Id}`)
+      .set('Authorization', maintainerToken);
+    assert(resDeleteSuccess.status === 200, 'Maintainer deleting returns 200 OK');
+    assert(resDeleteSuccess.body.success === true, 'Delete has success: true');
+    assert(resDeleteSuccess.body.message === 'Issue deleted successfully', 'Exact message: Issue deleted successfully');
+    assert(resDeleteSuccess.body.data === undefined, 'Delete response body contains no data property');
+
+    // Verify it is gone
+    const resVerifyDeleted = await request(app).get(`/api/issues/${issue2Id}`);
+    assert(resVerifyDeleted.status === 404, 'Deleted issue is verified gone (404)');
+
+    // ----------------------------------------------------
+    // Summary
+    // ----------------------------------------------------
+    console.log(`\n===============================================`);
+    console.log(`  Tests Passed: ${passed} / ${total}`);
+    console.log(`===============================================`);
+
+    if (passed === total) {
+      console.log('🎉 ALL 7 API ENDPOINTS AND EDGE CASES VERIFIED SUCCESSFULLY!');
+      process.exit(0);
+    } else {
+      console.error('❌ Some tests failed.');
+      process.exit(1);
+    }
   } catch (err) {
     console.error('Test suite exception:', err);
     process.exit(1);
@@ -332,3 +372,4 @@ async function runTests() {
 }
 
 runTests();
+
