@@ -116,6 +116,56 @@ export class IssuesService {
     });
   }
 
+  /**
+   * Retrieve single issue by ID with reporter details (Raw SQL, NO JOIN)
+   */
+  async getIssueById(id: number): Promise<IIssueWithReporter> {
+    // Query 1: Fetch issue (Raw SQL, NO JOIN)
+    const issueResult = await pool.query(
+      `SELECT id, title, description, type, status, reporter_id, created_at, updated_at
+       FROM issues
+       WHERE id = $1`,
+      [id]
+    );
+
+    if (issueResult.rows.length === 0) {
+      throw new AppError(
+        StatusCodes.NOT_FOUND,
+        'Issue not found',
+        'Issue with the specified ID does not exist'
+      );
+    }
+
+    const issue: IIssue = issueResult.rows[0];
+
+    // Query 2: Fetch reporter details in a separate query (Raw SQL, NO JOIN)
+    const userResult = await pool.query(
+      `SELECT id, name, role
+       FROM users
+       WHERE id = $1`,
+      [issue.reporter_id]
+    );
+
+    const reporter: IReporterSummary = userResult.rows[0] || {
+      id: issue.reporter_id,
+      name: 'Unknown',
+      role: 'contributor',
+    };
+
+    return {
+      id: issue.id,
+      title: issue.title,
+      description: issue.description,
+      type: issue.type,
+      status: issue.status,
+      reporter,
+      created_at: issue.created_at,
+      updated_at: issue.updated_at,
+    };
+  }
+
+  /**
+   * Update issue
 }
 
 export const issuesService = new IssuesService();
