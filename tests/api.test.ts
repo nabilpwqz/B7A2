@@ -259,6 +259,23 @@ async function runTests() {
     assert(resSortOldest.body.data[0].id === issue1Id, 'First issue is oldest');
 
     // ----------------------------------------------------
+    // TEST 5: GET /api/issues/:id
+    // ----------------------------------------------------
+    console.log('\n[5] Testing Get Single Issue (GET /api/issues/:id)...');
+
+    // 5.1 Public access single issue
+    const resGetSingle = await request(app).get(`/api/issues/${issue1Id}`);
+    assert(resGetSingle.status === 200, 'Get single issue returns 200 OK');
+    assert(resGetSingle.body.success === true, 'Get single issue has success: true');
+    assert(resGetSingle.body.message === 'Issue retrived successfully', 'Exact message: Issue retrived successfully');
+    assert(resGetSingle.body.data.reporter.name === 'John Doe', 'Nested reporter matches creator');
+
+    // 5.2 Non-existent issue
+    const resGetNotFound = await request(app).get('/api/issues/9999');
+    assert(resGetNotFound.status === 404, 'Non-existent issue returns 404 Not Found');
+    assert(resGetNotFound.body.success === false, '404 has success: false');
+
+    // ----------------------------------------------------
 
     console.log(`\nTests Passed: ${passed} / ${total}`);
     if (passed === total) { process.exit(0); } else { process.exit(1); }
