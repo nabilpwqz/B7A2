@@ -177,6 +177,61 @@ async function runTests() {
     assert(resLoginBadPass.body.success === false, 'Invalid credentials error has success: false');
 
     // ----------------------------------------------------
+    // TEST 3: POST /api/issues
+    // ----------------------------------------------------
+    console.log('\n[3] Testing Create Issue (POST /api/issues)...');
+
+    // 3.1 Unauthorized without token
+    const resCreateNoToken = await request(app)
+      .post('/api/issues')
+      .send({
+        title: 'Unauthorized issue',
+        description: 'This is a long description with 20+ chars',
+        type: 'bug',
+      });
+    assert(resCreateNoToken.status === 401, 'Create issue without token returns 401');
+
+    // 3.2 Valid creation by contributor
+    const resCreateIssue1 = await request(app)
+      .post('/api/issues')
+      .set('Authorization', contributorToken)
+      .send({
+        title: 'Database connection timeout under load',
+        description: 'Pool exhausts after 50+ concurrent queries, causing 500 errors',
+        type: 'bug',
+      });
+    assert(resCreateIssue1.status === 201, 'Create issue returns 201 Created');
+    assert(resCreateIssue1.body.success === true, 'Create issue has success: true');
+    assert(resCreateIssue1.body.message === 'Issue created successfully', 'Exact message: Issue created successfully');
+    assert(resCreateIssue1.body.data.status === 'open', 'Issue status defaults to open');
+    assert(resCreateIssue1.body.data.reporter_id === 1, 'Issue reporter_id matches token user id');
+    const issue1Id = resCreateIssue1.body.data.id;
+
+    // 3.3 Create a feature request by maintainer
+    const resCreateIssue2 = await request(app)
+      .post('/api/issues')
+      .set('Authorization', `Bearer ${maintainerToken}`)
+      .send({
+        title: 'Add dark mode toggle for dashboard',
+        description: 'Users have requested a high contrast dark mode theme option',
+        type: 'feature_request',
+      });
+    assert(resCreateIssue2.status === 201, 'Maintainer creates feature request with 201');
+    assert(resCreateIssue2.body.data.type === 'feature_request', 'Type is feature_request');
+    const issue2Id = resCreateIssue2.body.data.id;
+
+    // 3.4 Invalid input (description < 20 chars)
+    const resCreateShortDesc = await request(app)
+      .post('/api/issues')
+      .set('Authorization', contributorToken)
+      .send({
+        title: 'Short',
+        description: 'Too short',
+        type: 'bug',
+      });
+    assert(resCreateShortDesc.status === 400, 'Description < 20 chars returns 400 Bad Request');
+
+    // ----------------------------------------------------
 
     console.log(`\nTests Passed: ${passed} / ${total}`);
     if (passed === total) { process.exit(0); } else { process.exit(1); }
