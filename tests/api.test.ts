@@ -276,6 +276,52 @@ async function runTests() {
     assert(resGetNotFound.body.success === false, '404 has success: false');
 
     // ----------------------------------------------------
+    // TEST 6: PATCH /api/issues/:id
+    // ----------------------------------------------------
+    console.log('\n[6] Testing Update Issue (PATCH /api/issues/:id)...');
+
+    // 6.1 Contributor updating own open issue
+    const resUpdateOwn = await request(app)
+      .patch(`/api/issues/${issue1Id}`)
+      .set('Authorization', contributorToken)
+      .send({
+        title: 'Updated: Database connection pool exhaustion fix',
+      });
+    assert(resUpdateOwn.status === 200, 'Contributor updates own open issue with 200 OK');
+    assert(resUpdateOwn.body.success === true, 'Update response has success: true');
+    assert(resUpdateOwn.body.message === 'Issue updated successfully', 'Exact message: Issue updated successfully');
+    assert(resUpdateOwn.body.data.title === 'Updated: Database connection pool exhaustion fix', 'Title updated in response');
+    assert(resUpdateOwn.body.data.reporter_id === 1, 'Update response contains reporter_id');
+
+    // 6.2 Contributor updating another user's issue -> 403 Forbidden
+    const resUpdateOther = await request(app)
+      .patch(`/api/issues/${issue2Id}`)
+      .set('Authorization', contributorToken)
+      .send({
+        title: 'Hacking title',
+      });
+    assert(resUpdateOther.status === 403, 'Contributor updating other issue returns 403 Forbidden');
+
+    // 6.3 Maintainer updating status to in_progress
+    const resMaintainerUpdate = await request(app)
+      .patch(`/api/issues/${issue1Id}`)
+      .set('Authorization', maintainerToken)
+      .send({
+        status: 'in_progress',
+      });
+    assert(resMaintainerUpdate.status === 200, 'Maintainer updates status with 200 OK');
+    assert(resMaintainerUpdate.body.data.status === 'in_progress', 'Status updated to in_progress');
+
+    // 6.4 Contributor trying to update now that status is in_progress -> 409 Conflict
+    const resUpdateConflict = await request(app)
+      .patch(`/api/issues/${issue1Id}`)
+      .set('Authorization', contributorToken)
+      .send({
+        title: 'Attempting edit on in_progress issue',
+      });
+    assert(resUpdateConflict.status === 409, 'Contributor editing non-open issue returns 409 Conflict');
+
+    // ----------------------------------------------------
 
     console.log(`\nTests Passed: ${passed} / ${total}`);
     if (passed === total) { process.exit(0); } else { process.exit(1); }
