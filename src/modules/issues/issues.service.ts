@@ -166,6 +166,100 @@ export class IssuesService {
 
   /**
    * Update issue
+   * - Maintainer: can update any issue, including workflow status
+   * - Contributor: can update own issue only, and only if status is 'open'
+   */
+  async updateIssue(
+    id: number,
+    input: IUpdateIssueInput,
+    user: JwtPayload
+  ): Promise<IIssue> {
+    // Check if issue exists (Raw SQL, NO JOIN)
+    const issueResult = await pool.query(
+      `SELECT id, title, description, type, status, reporter_id, created_at, updated_at
+       FROM issues
+       WHERE id = $1`,
+      [id]
+    );
+
+    if (issueResult.rows.length === 0) {
+      throw new AppError(
+        StatusCodes.NOT_FOUND,
+        'Issue not found',
+        'Issue with the specified ID does not exist'
+      );
+    }
+
+    const currentIssue: IIssue = issueResult.rows[0];
+
+    // Permissions check
+    if (user.role === 'contributor') {
+      if (currentIssue.reporter_id !== user.id) {
+        throw new AppError(
+          StatusCodes.FORBIDDEN,
+          'Forbidden',
+          'You are not authorized to update this issue'
+        );
+      }
+
+      if (currentIssue.status !== 'open') {
+        throw new AppError(
+          StatusCodes.CONFLICT,
+          'Conflict',
+          'Contributors can only update open issues'
+        );
+      }
+
+      if (input.status !== undefined && input.status !== currentIssue.status) {
+        throw new AppError(
+          StatusCodes.FORBIDDEN,
+          'Forbidden',
+          'Contributors cannot change issue workflow status'
+        );
+      }
+    }
+
+    // Build dynamic update (Raw SQL)
+    const updates: string[] = [];
+    const values: any[] = [];
+    let paramIndex = 1;
+
+    if (input.title !== undefined) {
+      updates.push(`title = $${paramIndex++}`);
+      values.push(input.title);
+    }
+
+    if (input.description !== undefined) {
+      updates.push(`description = $${paramIndex++}`);
+      values.push(input.description);
+    }
+
+    if (input.type !== undefined) {
+      updates.push(`type = $${paramIndex++}`);
+      values.push(input.type);
+    }
+
+    if (input.status !== undefined && user.role === 'maintainer') {
+      updates.push(`status = $${paramIndex++}`);
+      values.push(input.status);
+    }
+
+    updates.push(`updated_at = CURRENT_TIMESTAMP`);
+    values.push(id);
+
+    const updateQuery = `
+      UPDATE issues
+      SET ${updates.join(', ')}
+      WHERE id = $${paramIndex}
+      RETURNING id, title, description, type, status, reporter_id, created_at, updated_at
+    `;
+
+    const updatedResult = await pool.query(updateQuery, values);
+    return updatedResult.rows[0];
+  }
+
+  /**
+   * Delete issue (Maintainer only)
 }
 
 export const issuesService = new IssuesService();
